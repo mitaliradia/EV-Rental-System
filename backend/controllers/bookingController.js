@@ -2,7 +2,14 @@ import Booking from '../models/Booking.js';
 import Vehicle from '../models/Vehicle.js';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { queueService } from '../services/queueService.js';
+import { generateInvoicePDF } from '../services/invoiceService.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 export const createBooking = async (req, res) => {
     // Issue #3: Use database transaction for concurrent booking protection (Issue #16)
@@ -369,6 +376,41 @@ export const getUserAnalytics = async (req, res) => {
         });
     } catch (error) {
         res.status(500).json({ message: 'Server Error fetching analytics' });
+    }
+};
+
+export const downloadBookingInvoice = async (req, res) => {
+    try {
+        const { bookingId } = req.params;
+        const booking = await Booking.findById(bookingId)
+            .populate('user', 'name email')
+            .populate('vehicle', 'modelName')
+            .populate('station', 'name')
+            .populate('returnStation', 'name');
+
+        if (!booking) {
+            return res.status(404).json({ message: 'Booking not found' });
+        }
+
+        const isOwner = booking.user?._id?.toString() === req.user._id.toString();
+        const isStaff = ['station-master', 'super-admin'].includes(req.user.role);
+        if (!isOwner && !isStaff) {
+            return res.status(403).json({ message: 'Unauthorized to access this invoice' });
+        }
+
+        if (booking.paymentStatus !== 'completed') {
+            return res.status(400).json({ message: 'Invoice is only available for paid bookings' });
+        }
+
+        const invoicePath = path.join(__dirname, '..', 'uploads', 'invoices', `invoice_${booking._id}.pdf`);
+        const filePath = fs.existsSync(invoicePath)
+            ? invoicePath
+            : await generateInvoicePDF(booking, booking.user);
+
+        res.download(filePath, `EVGo_Invoice_${booking._id.toString().slice(-6).toUpperCase()}.pdf`);
+    } catch (error) {
+        console.error('Error downloading invoice:', error);
+        res.status(500).json({ message: 'Server Error generating invoice' });
     }
 };
 

@@ -1,5 +1,5 @@
 import express from 'express';
-import { createBooking, getMyBookings, getVehicleAvailability, modifyBooking, getUserAnalytics } from '../controllers/bookingController.js';
+import { createBooking, getMyBookings, getVehicleAvailability, modifyBooking, getUserAnalytics, downloadBookingInvoice } from '../controllers/bookingController.js';
 import { protectRoute } from '../middleware/protectRoute.js';
 import { bookingLimiter } from '../middleware/rateLimiter.js';
 
@@ -24,5 +24,9 @@ router.get('/vehicle/:vehicleId/availability', protectRoute, getVehicleAvailabil
 // @desc    Modify booking
 // @route   PUT /api/bookings/:bookingId/modify
 router.put('/:bookingId/modify', protectRoute, modifyBooking);
+
+// @desc    Download PDF invoice for a paid booking
+// @route   GET /api/bookings/:bookingId/invoice
+router.get('/:bookingId/invoice', protectRoute, downloadBookingInvoice);
 
 export default router;

@@ -5,6 +5,7 @@ import Vehicle from '../models/Vehicle.js';
 import mongoose from 'mongoose';
 import { createNotificationUtil } from '../controllers/notificationController.js';
 import { calculateAndCacheSystemAnalytics } from '../controllers/superAdminController.js';
+import { recoverUnlinkedBooking } from '../controllers/paymentController.js';
 
 export const startCronJobs = () => {
     // Check for stuck processing payments every 5 minutes
@@ -59,7 +60,7 @@ export const startCronJobs = () => {
             
             for (const booking of unlinkedPayments) {
                 console.log(`Processing unlinked payment for booking ${booking._id}`);
-                // Refund will be handled by handleUnlinkedPayment in paymentController
+                await recoverUnlinkedBooking(booking);
             }
             
             console.log(`Processed ${unlinkedPayments.length} unlinked payments`);

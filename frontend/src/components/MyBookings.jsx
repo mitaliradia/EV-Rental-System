@@ -66,6 +66,25 @@ export default function MyBookings() {
     return booking.status === 'active'
   }
 
+  const handleDownloadInvoice = async (bookingId) => {
+    try {
+      const response = await api.get(`/bookings/${bookingId}/invoice`, {
+        responseType: 'blob'
+      })
+      const blob = new Blob([response.data], { type: 'application/pdf' })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `EVGo_Invoice_${bookingId.slice(-6).toUpperCase()}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Failed to download invoice.')
+    }
+  }
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'confirmed': return 'bg-sky-100 dark:bg-sky-950/45 text-sky-800 dark:text-sky-300'
@@ -207,6 +226,15 @@ export default function MyBookings() {
                       className="flex-1 btn btn-secondary py-2 text-xs font-bold"
                     >
                       Review
+                    </button>
+                  )}
+
+                  {booking.paymentStatus === 'completed' && (
+                    <button
+                      onClick={() => handleDownloadInvoice(booking._id)}
+                      className="flex-1 btn btn-ghost py-2 text-xs font-bold border border-gray-200 dark:border-gray-700"
+                    >
+                      Invoice PDF
                     </button>
                   )}
                   

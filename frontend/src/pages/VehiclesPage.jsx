@@ -306,7 +306,7 @@ const VehiclesPage = () => {
                                             case 'price':
                                                 return a.pricePerHour - b.pricePerHour;
                                             case 'rating':
-                                                return 0; // Placeholder for rating sort
+                                                return (b.averageRating || 0) - (a.averageRating || 0);
                                             default:
                                                 return a.modelName.localeCompare(b.modelName);
                                         }

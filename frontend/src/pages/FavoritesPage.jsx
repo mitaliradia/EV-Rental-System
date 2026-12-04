@@ -59,10 +59,14 @@ const FavoritesPage = () => {
       <h1 className="text-3xl font-bold text-gray-800 dark:text-white mb-8">My Favorite Vehicles</h1>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {favorites.map((favorite) => (
+        {favorites.filter(fav => fav.vehicle).map((favorite) => {
+          const imageSrc = favorite.vehicle.imageUrl?.startsWith('http')
+            ? favorite.vehicle.imageUrl
+            : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${favorite.vehicle.imageUrl || ''}`;
+          return (
           <div key={favorite._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
             <img 
-              src={favorite.vehicle.imageUrl || '/placeholder-vehicle.jpg'} 
+              src={imageSrc || '/placeholder-vehicle.jpg'} 
               alt={favorite.vehicle.modelName}
               className="w-full h-48 object-cover"
             />
@@ -80,8 +84,10 @@ const FavoritesPage = () => {
               </div>
               
               <div className="flex items-center mb-3">
-                <StarRating rating={4.2} readonly size="sm" />
-                <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">(24 reviews)</span>
+                <StarRating rating={favorite.vehicle.averageRating || 0} readonly size="sm" />
+                <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">
+                  ({favorite.vehicle.totalReviews || 0} reviews)
+                </span>
               </div>
               
               <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mb-4">
@@ -96,7 +102,8 @@ const FavoritesPage = () => {
               </Link>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   )

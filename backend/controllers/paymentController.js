@@ -340,10 +340,35 @@ async function initiateRefund(paymentId, reason, bookingId) {
             };
             booking.status = 'cancelled';
             await booking.save();
+
+            if (booking.vehicle) {
+                await Vehicle.findByIdAndUpdate(booking.vehicle, {
+                    status: 'available',
+                    availableAfter: null
+                });
+            }
         }
         
         console.log(`Refund initiated: ${refund.id} for payment ${paymentId}`);
     } catch (error) {
         console.error(`Refund initiation failed for payment ${paymentId}:`, error);
+    }
+}
+
+export async function recoverUnlinkedBooking(booking) {
+    if (!booking || booking.paymentStatus !== 'unlinked' || !booking.paymentId) return;
+
+    try {
+        await finalizeSuccessfulPayment(booking, booking.paymentId, 'cron-recovery');
+        console.log(`✅ Recovered unlinked payment for booking ${booking._id}`);
+    } catch (err) {
+        console.error(`❌ Recovery failed for unlinked booking ${booking._id}, initiating refund:`, err.message);
+        if (!booking.refund || booking.refund.status === 'none') {
+            await initiateRefund(
+                booking.paymentId,
+                booking.failureReason || 'Unlinked payment auto-refund after recovery failure',
+                booking._id.toString()
+            );
+        }
     }
 }

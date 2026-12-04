@@ -7,7 +7,10 @@ import StarRating from './StarRating';
 export default function VehicleCard({ vehicle, onBookNow }) {
   const { authUser } = useAuth();
   const [isFavorite, setIsFavorite] = useState(false);
-  const [rating, setRating] = useState({ averageRating: 0, totalReviews: 0 });
+  const [rating, setRating] = useState({
+    averageRating: vehicle.averageRating || 0,
+    totalReviews: vehicle.totalReviews || 0
+  });
 
   const canBook = Boolean(authUser);
   const isAvailable = vehicle.status === 'available';
@@ -16,8 +19,15 @@ export default function VehicleCard({ vehicle, onBookNow }) {
     if (authUser) {
       checkFavoriteStatus();
     }
-    fetchRating();
-  }, [vehicle._id, authUser]);
+    if (vehicle.averageRating === undefined) {
+      fetchRating();
+    } else {
+      setRating({
+        averageRating: vehicle.averageRating,
+        totalReviews: vehicle.totalReviews || 0
+      });
+    }
+  }, [vehicle._id, vehicle.averageRating, vehicle.totalReviews, authUser]);
 
   const checkFavoriteStatus = async () => {
     try {

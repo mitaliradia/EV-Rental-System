@@ -2,6 +2,7 @@ import express from 'express';
 import Station from '../models/Station.js';
 import Vehicle from '../models/Vehicle.js';
 import Booking from '../models/Booking.js';
+import Review from '../models/Review.js';
 
 import { cacheService } from '../services/cacheService.js';
 
@@ -60,8 +61,44 @@ router.get('/vehicles', async(req,res) => {
 
         // We only check if the vehicle is NOT under maintenance.
         // We IGNORE the 'booked' or 'pending' status because the conflict check already handles it.
-        const availableVehicles=await Vehicle.find({station:stationId,status: {$ne: 'maintenance'},_id: {$nin: conflictingVehicleIds}});
-        res.json(availableVehicles);
+        const availableVehicles = await Vehicle.find({
+            station: stationId,
+            status: { $ne: 'maintenance' },
+            _id: { $nin: conflictingVehicleIds }
+        }).lean();
+
+        const vehicleIds = availableVehicles.map((v) => v._id);
+        const ratingStats = vehicleIds.length > 0
+            ? await Review.aggregate([
+                { $match: { vehicle: { $in: vehicleIds }, type: 'vehicle' } },
+                {
+                    $group: {
+                        _id: '$vehicle',
+                        averageRating: { $avg: '$rating' },
+                        totalReviews: { $sum: 1 }
+                    }
+                }
+            ])
+            : [];
+
+        const ratingMap = ratingStats.reduce((acc, item) => {
+            acc[item._id.toString()] = {
+                averageRating: Math.round(item.averageRating * 10) / 10,
+                totalReviews: item.totalReviews
+            };
+            return acc;
+        }, {});
+
+        const enrichedVehicles = availableVehicles.map((vehicle) => {
+            const stats = ratingMap[vehicle._id.toString()] || { averageRating: 0, totalReviews: 0 };
+            return {
+                ...vehicle,
+                averageRating: stats.averageRating,
+                totalReviews: stats.totalReviews
+            };
+        });
+
+        res.json(enrichedVehicles);
     } catch(error){
         console.error("Error fetching vehicles:",error);
         res.status(500).json({message:"Server Error: Could not fetch vehicles."});
