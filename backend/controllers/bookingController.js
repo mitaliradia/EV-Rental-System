@@ -187,7 +187,9 @@ export const createBooking = async (req, res) => {
 
 export const getMyBookings = async (req, res) => {
     try {
-        const bookings = await Booking.find({ user: req.user._id }).populate('vehicle', 'modelName imageUrl');
+        const bookings = await Booking.find({ user: req.user._id })
+            .populate('vehicle', 'modelName imageUrl pricePerHour')
+            .sort({ createdAt: -1 });
         res.status(200).json(bookings);
     } catch (error) {
         res.status(500).json({ message: 'Server Error fetching bookings' });
@@ -235,10 +237,26 @@ export const modifyBooking = async (req, res) => {
         const oldEnd = booking.endTime;
         const now = new Date();
         
+        if (Number.isNaN(newEnd.getTime())) {
+            return res.status(400).json({ message: 'Invalid new end time' });
+        }
+
         // For active rides, must extend beyond current time
         if (booking.status === 'active' && newEnd <= now) {
             return res.status(400).json({ message: 'Extension must be in the future' });
         }
+
+        const oldDuration = (oldEnd - booking.startTime) / (1000 * 60 * 60);
+        const newDuration = (newEnd - booking.startTime) / (1000 * 60 * 60);
+
+        if (newDuration < 1) {
+            return res.status(400).json({ message: 'Minimum booking duration is 1 hour' });
+        }
+        if (newDuration > 168) {
+            return res.status(400).json({ message: 'Maximum booking duration is 7 days' });
+        }
+
+        const modType = type || (newEnd > oldEnd ? 'extend' : 'shorten');
         
         // Check if new time slot is available
         const conflictingBooking = await Booking.findOne({
@@ -255,31 +273,34 @@ export const modifyBooking = async (req, res) => {
         }
         
         // Calculate cost difference (server-side calculation Issue #2)
-        const oldDuration = (oldEnd - booking.startTime) / (1000 * 60 * 60);
-        const newDuration = (newEnd - booking.startTime) / (1000 * 60 * 60);
         const additionalCost = (newDuration - oldDuration) * booking.vehicle.pricePerHour;
         
         // Update booking
         booking.endTime = newEnd;
         booking.totalCost += additionalCost;
         booking.modifications.push({
-            type,
+            type: modType,
             oldEndTime: oldEnd,
             newEndTime: newEnd,
             additionalCost
         });
         
-        // For active rides, if extending, require immediate payment
-        if (booking.status === 'active' && type === 'extend') {
-            booking.paymentStatus = 'pending';
-            booking.paymentDeadline = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes to pay for extension
+        // For active rides, if extending, require immediate payment and reschedule overtime check
+        if (booking.status === 'active') {
+            const gracePeriod = booking.overtimeCharges?.gracePeriodMinutes || 15;
+            await queueService.scheduleOvertimeJob(booking._id.toString(), newEnd, gracePeriod);
+
+            if (modType === 'extend' && additionalCost > 0) {
+                booking.paymentStatus = 'pending';
+                booking.paymentDeadline = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes to pay for extension
+            }
         }
         
         await booking.save();
         res.json({ 
             message: 'Booking modified successfully', 
             additionalCost,
-            requiresPayment: booking.status === 'active' && type === 'extend',
+            requiresPayment: booking.status === 'active' && modType === 'extend' && additionalCost > 0,
             paymentDeadline: booking.paymentDeadline
         });
     } catch (error) {

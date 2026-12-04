@@ -103,8 +103,8 @@ const StationMasterDashboard = () => {
     const { stationName, stats, vehicles, pendingBookings, confirmedBookings, activeRides } = dashboardData;
 
     const filteredActiveRides=dashboardData.activeRides.filter(ride=>
-        ride.user.name.toLowerCase().includes(activeRideSearch.toLowerCase()) ||
-        ride.vehicle.modelName.toLowerCase().includes(activeRideSearch.toLowerCase())
+        (ride.user?.name || '').toLowerCase().includes(activeRideSearch.toLowerCase()) ||
+        (ride.vehicle?.modelName || '').toLowerCase().includes(activeRideSearch.toLowerCase())
     );
 
     return (
@@ -345,8 +345,8 @@ const StationMasterDashboard = () => {
                                 {vehicles.map((v, index) => {
                                     const statusConfig = {
                                         available: { bg: 'bg-green-100 dark:bg-green-950/30', text: 'text-green-800 dark:text-green-400', border: 'border-green-200 dark:border-green-800' },
-                                        pending: { bg: 'bg-orange-100 dark:bg-orange-950/30', text: 'text-orange-800 dark:text-orange-400', border: 'border-orange-200 dark:border-orange-800' },
-                                        booked: { bg: 'bg-blue-100 dark:bg-blue-950/30', text: 'text-blue-800 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-800' },
+                                        reserved: { bg: 'bg-orange-100 dark:bg-orange-950/30', text: 'text-orange-800 dark:text-orange-400', border: 'border-orange-200 dark:border-orange-800' },
+                                        'in-use': { bg: 'bg-blue-100 dark:bg-blue-950/30', text: 'text-blue-800 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-800' },
                                         maintenance: { bg: 'bg-red-100 dark:bg-red-950/30', text: 'text-red-800 dark:text-red-400', border: 'border-red-200 dark:border-red-800' }
                                     };
                                     const config = statusConfig[v.status] || statusConfig.available;

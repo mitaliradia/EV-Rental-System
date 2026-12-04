@@ -75,10 +75,31 @@ const PaymentModal = ({ booking, onClose, onSuccess }) => {
                             {Math.ceil((new Date(booking.endTime) - new Date(booking.startTime)) / (1000 * 60 * 60))} hours
                         </span>
                     </div>
-                    <div className="flex justify-between text-lg font-semibold border-t pt-3">
-                        <span className="text-gray-900 dark:text-white">Total Amount:</span>
-                        <span className="text-green-600 dark:text-green-400">₹{booking.totalCost?.toLocaleString('en-IN')}</span>
-                    </div>
+                    {booking.extensionAmountDue > 0 ? (
+                        <div className="flex justify-between text-lg font-semibold border-t pt-3">
+                            <span className="text-gray-900 dark:text-white">Extension Amount Due:</span>
+                            <span className="text-green-600 dark:text-green-400">₹{Math.round(booking.extensionAmountDue).toLocaleString('en-IN')}</span>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex justify-between">
+                                <span className="text-gray-600 dark:text-gray-400">Rental Cost:</span>
+                                <span className="font-medium text-gray-900 dark:text-white">₹{booking.totalCost?.toLocaleString('en-IN')}</span>
+                            </div>
+                            {booking.securityDeposit?.amount > 0 && (
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600 dark:text-gray-400">Refundable Security Deposit:</span>
+                                    <span className="font-medium text-gray-900 dark:text-white">₹{booking.securityDeposit.amount.toLocaleString('en-IN')}</span>
+                                </div>
+                            )}
+                            <div className="flex justify-between text-lg font-semibold border-t pt-3">
+                                <span className="text-gray-900 dark:text-white">Total Payable:</span>
+                                <span className="text-green-600 dark:text-green-400">
+                                    ₹{((booking.totalCost || 0) + (booking.securityDeposit?.amount || 0)).toLocaleString('en-IN')}
+                                </span>
+                            </div>
+                        </>
+                    )}
                 </div>
 
                 <div className="flex gap-3">

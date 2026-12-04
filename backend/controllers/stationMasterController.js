@@ -11,7 +11,7 @@ const getStationFilter = (user) => {
 
 export const getPendingBookings = async(req,res) => {
     const stationFilter = getStationFilter(req.user);
-    const bookings = await Booking.find({ ...stationFilter, status: 'pending-approval' })
+    const bookings = await Booking.find({ ...stationFilter, status: 'pending-confirmation' })
         .populate('user', 'name email')
         .populate('vehicle', 'modelName');
     res.json(bookings);
@@ -56,8 +56,19 @@ export const updateBookingStatus = async (req, res) => {
     else if(newStatus==='completed' && booking.status==='active'){
         booking.status='completed';
 
-        // Free up the vehicle
-        await Vehicle.findByIdAndUpdate(booking.vehicle,{status: 'available',availableAfter:null});
+        const dropOffStation = booking.returnStation || booking.station._id;
+
+        // Free up the vehicle and update its current/home station for one-way trips
+        await Vehicle.findByIdAndUpdate(booking.vehicle._id, {
+            status: 'available',
+            availableAfter: null,
+            currentLocation: dropOffStation,
+            station: dropOffStation
+        });
+
+        // Increment completed ride counter for customer
+        await User.findByIdAndUpdate(booking.user._id, { $inc: { totalRides: 1 } });
+
         // Cancel overtime BullMQ job since ride is now done
         await queueService.cancelOvertimeJob(booking._id.toString());
     }

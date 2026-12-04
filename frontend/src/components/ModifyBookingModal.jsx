@@ -9,12 +9,21 @@ const ModifyBookingModal = ({ booking, onClose, onSuccess }) => {
   const [showPayment, setShowPayment] = useState(false)
   const [createdBooking, setCreatedBooking] = useState(null)
 
+  const toLocalDateTimeInput = (date) => {
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+
   const currentEnd = new Date(booking.endTime)
-  const minTime = new Date(currentEnd.getTime() - 2 * 60 * 60 * 1000) // 2 hours before current end
+  const minByStart = new Date(new Date(booking.startTime).getTime() + 60 * 60 * 1000)
+  const minByCurrent = new Date(currentEnd.getTime() - 2 * 60 * 60 * 1000)
+  const minTime = booking.status === 'active'
+    ? new Date(Math.max(Date.now() + 5 * 60 * 1000, minByStart.getTime()))
+    : new Date(Math.max(minByStart.getTime(), minByCurrent.getTime()))
   const maxTime = new Date(currentEnd.getTime() + 24 * 60 * 60 * 1000) // 24 hours after current end
 
   const calculateCostDifference = () => {
-    if (!newEndTime) return 0
+    if (!newEndTime || !booking.vehicle?.pricePerHour) return 0
     const newEnd = new Date(newEndTime)
     const oldDuration = (currentEnd - new Date(booking.startTime)) / (1000 * 60 * 60)
     const newDuration = (newEnd - new Date(booking.startTime)) / (1000 * 60 * 60)
@@ -29,16 +38,18 @@ const ModifyBookingModal = ({ booking, onClose, onSuccess }) => {
     const type = newEnd > currentEnd ? 'extend' : 'shorten'
 
     setSubmitting(true)
+    setError('')
     try {
       const { data } = await api.put(`/bookings/${booking._id}/modify`, {
-        newEndTime,
+        newEndTime: newEnd.toISOString(),
         type
       })
       if (data.requiresPayment) {
         setCreatedBooking({
           ...booking,
           endTime: newEnd,
-          totalCost: booking.totalCost + costDiff
+          totalCost: booking.totalCost + data.additionalCost,
+          extensionAmountDue: data.additionalCost
         })
         setShowPayment(true)
       } else {
@@ -78,8 +89,8 @@ const ModifyBookingModal = ({ booking, onClose, onSuccess }) => {
               type="datetime-local"
               value={newEndTime}
               onChange={(e) => setNewEndTime(e.target.value)}
-              min={minTime.toISOString().slice(0, 16)}
-              max={maxTime.toISOString().slice(0, 16)}
+              min={toLocalDateTimeInput(minTime)}
+              max={toLocalDateTimeInput(maxTime)}
               required
               className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             />
