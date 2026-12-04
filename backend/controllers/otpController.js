@@ -10,19 +10,20 @@ const sendSMS = async (phone, message) => {
 
 export const sendOTP = async (req, res) => {
     try {
-        const { phone } = req.body;
-        console.log('OTP request received for phone:', phone);
-        console.log('User ID:', req.user._id);
+        const trimmedPhone = req.body.phone?.trim();
         
-        if (!phone) {
-            return res.status(400).json({ message: 'Phone number is required' });
+        if (!trimmedPhone || !/^\d{10,15}$/.test(trimmedPhone)) {
+            return res.status(400).json({ message: 'Please enter a valid 10-15 digit phone number' });
+        }
+
+        const existingPhoneUser = await User.findOne({ phone: trimmedPhone, _id: { $ne: req.user._id } });
+        if (existingPhoneUser) {
+            return res.status(400).json({ message: 'This phone number is already registered to another account' });
         }
         
         // Generate 6-digit OTP
         const otp = crypto.randomInt(100000, 999999).toString();
         const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-        
-        console.log('Generated OTP:', otp);
         
         // Update user with OTP
         await User.findByIdAndUpdate(req.user._id, {
@@ -31,9 +32,12 @@ export const sendOTP = async (req, res) => {
         });
         
         // Send SMS (in production, use real SMS service)
-        await sendSMS(phone, `Your EV Rental verification code is: ${otp}. Valid for 10 minutes.`);
+        await sendSMS(trimmedPhone, `Your EV Rental verification code is: ${otp}. Valid for 10 minutes.`);
         
-        res.json({ message: 'OTP sent successfully' });
+        res.json({
+            message: 'OTP sent successfully',
+            ...(process.env.NODE_ENV !== 'production' && { devOtp: otp })
+        });
     } catch (error) {
         console.error('Error sending OTP:', error);
         res.status(500).json({ message: 'Server Error sending OTP' });
@@ -42,7 +46,8 @@ export const sendOTP = async (req, res) => {
 
 export const verifyOTP = async (req, res) => {
     try {
-        const { otp, phone } = req.body;
+        const otp = req.body.otp?.trim();
+        const trimmedPhone = req.body.phone?.trim();
         
         const user = await User.findById(req.user._id);
         if (!user) {
@@ -56,15 +61,22 @@ export const verifyOTP = async (req, res) => {
         if (user.phoneOTP !== otp) {
             return res.status(400).json({ message: 'Invalid OTP' });
         }
+
+        if (trimmedPhone) {
+            const existingPhoneUser = await User.findOne({ phone: trimmedPhone, _id: { $ne: req.user._id } });
+            if (existingPhoneUser) {
+                return res.status(400).json({ message: 'This phone number is already registered to another account' });
+            }
+            user.phone = trimmedPhone;
+        }
         
         // Verify phone number
-        user.phone = phone;
         user.isPhoneVerified = true;
         user.phoneOTP = undefined;
         user.phoneOTPExpires = undefined;
         await user.save();
         
-        res.json({ message: 'Phone number verified successfully' });
+        res.json({ message: 'Phone number verified successfully', phone: user.phone, isPhoneVerified: true });
     } catch (error) {
         res.status(500).json({ message: 'Server Error verifying OTP' });
     }

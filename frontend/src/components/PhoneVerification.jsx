@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 const PhoneVerification = () => {
+  const { setAuthUser } = useAuth()
   const [phone, setPhone] = useState('')
   const [otp, setOtp] = useState('')
+  const [devOtpHint, setDevOtpHint] = useState('')
   const [step, setStep] = useState('phone') // 'phone' or 'otp'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -33,17 +36,16 @@ const PhoneVerification = () => {
 
   const sendOTP = async (e) => {
     e.preventDefault()
-    if (!phone || phone.length < 10) {
-      setError('Please enter a valid phone number')
+    if (!phone || !/^\d{10,15}$/.test(phone.trim())) {
+      setError('Please enter a valid 10-15 digit phone number')
       return
     }
 
-    console.log('Sending OTP to:', phone)
     setLoading(true)
     setError('')
     try {
-      const response = await api.post('/otp/send', { phone })
-      console.log('OTP send response:', response.data)
+      const response = await api.post('/otp/send', { phone: phone.trim() })
+      setDevOtpHint(response.data?.devOtp || '')
       setStep('otp')
       setCountdown(60) // 60 seconds countdown
     } catch (err) {
@@ -56,7 +58,7 @@ const PhoneVerification = () => {
 
   const verifyOTP = async (e) => {
     e.preventDefault()
-    if (!otp || otp.length !== 6) {
+    if (!otp || otp.trim().length !== 6) {
       setError('Please enter a valid 6-digit OTP')
       return
     }
@@ -64,9 +66,9 @@ const PhoneVerification = () => {
     setLoading(true)
     setError('')
     try {
-      await api.post('/otp/verify', { otp, phone })
+      const { data } = await api.post('/otp/verify', { otp: otp.trim(), phone: phone.trim() })
       setIsVerified(true)
-      alert('Phone number verified successfully!')
+      setAuthUser(prev => prev ? { ...prev, isPhoneVerified: true, phone: data.phone || phone.trim() } : prev)
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid OTP')
     } finally {
@@ -76,31 +78,29 @@ const PhoneVerification = () => {
 
   if (isVerified) {
     return (
-      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-        <div className="flex items-center">
-          <span className="text-green-600 text-xl mr-2">✓</span>
-          <div>
-            <p className="text-green-800 font-medium">Phone Verified</p>
-            <p className="text-green-600 text-sm">{phone}</p>
-          </div>
+      <div className="p-8 rounded-3xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 shadow-sm flex items-center gap-4">
+        <div className="w-10 h-10 bg-emerald-600 rounded-full flex items-center justify-center text-white font-bold shrink-0">✓</div>
+        <div>
+          <h3 className="text-lg font-bold text-emerald-900 dark:text-emerald-200">Phone Verified</h3>
+          <p className="text-sm text-emerald-700 dark:text-emerald-400 mt-0.5">{phone}</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-lg max-w-md mx-auto">
-      <h3 className="text-lg font-semibold mb-4">Verify Phone Number</h3>
-      <p className="text-sm text-gray-600 mb-4">
-        Phone verification is required for booking vehicles and emergency contact.
+    <div className="card p-6 shadow-sm">
+      <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Verify Phone Number</h3>
+      <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
+        Verify your phone number via OTP for booking alerts and emergency contact.
       </p>
 
       {step === 'phone' ? (
         <form onSubmit={sendOTP}>
           <div className="mb-4">
-            <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-white">Phone Number</label>
+            <label className="label">Phone Number</label>
             <div className="flex">
-              <span className="inline-flex items-center px-3 text-sm text-gray-900 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 border border-r-0 border-gray-300 dark:border-gray-600 rounded-l-md">
+              <span className="inline-flex items-center px-3 text-sm text-gray-900 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 border border-r-0 border-gray-300 dark:border-gray-600 rounded-l-xl">
                 +91
               </span>
               <input
@@ -108,19 +108,19 @@ const PhoneVerification = () => {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="Enter 10-digit number"
-                maxLength="10"
-                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-r-md focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
+                maxLength="15"
+                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-r-xl focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 text-sm"
                 required
               />
             </div>
           </div>
           
-          {error && <div className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</div>}
+          {error && <div className="mb-4 text-xs font-semibold text-red-600 dark:text-red-400">{error}</div>}
           
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 dark:bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 dark:hover:bg-indigo-700 disabled:bg-gray-400 dark:disabled:bg-gray-600 transition-colors"
+            className="w-full btn btn-primary py-2.5 text-xs font-bold"
           >
             {loading ? 'Sending...' : 'Send OTP'}
           </button>
@@ -128,27 +128,32 @@ const PhoneVerification = () => {
       ) : (
         <form onSubmit={verifyOTP}>
           <div className="mb-4">
-            <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-white">Enter OTP</label>
+            <label className="label">Enter OTP</label>
             <input
               type="text"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
               placeholder="6-digit OTP"
               maxLength="6"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-indigo-500 text-center text-lg tracking-widest bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
+              className="input text-center text-lg tracking-widest"
               required
             />
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               OTP sent to +91 {phone}
             </p>
+            {devOtpHint && (
+              <p className="text-xs text-primary-600 dark:text-primary-400 mt-1 font-semibold">
+                Dev Mode OTP: {devOtpHint}
+              </p>
+            )}
           </div>
           
-          {error && <div className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</div>}
+          {error && <div className="mb-4 text-xs font-semibold text-red-600 dark:text-red-400">{error}</div>}
           
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 dark:bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 dark:hover:bg-indigo-700 disabled:bg-gray-400 dark:disabled:bg-gray-600 mb-2 transition-colors"
+            className="w-full btn btn-primary py-2.5 text-xs font-bold mb-2"
           >
             {loading ? 'Verifying...' : 'Verify OTP'}
           </button>
@@ -157,9 +162,9 @@ const PhoneVerification = () => {
             type="button"
             onClick={() => setStep('phone')}
             disabled={countdown > 0}
-            className="w-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 px-4 rounded-md hover:bg-gray-300 dark:hover:bg-gray-600 disabled:bg-gray-100 dark:disabled:bg-gray-800 transition-colors"
+            className="w-full btn btn-ghost py-2 text-xs font-bold disabled:opacity-50"
           >
-            {countdown > 0 ? `Resend in ${countdown}s` : 'Change Number'}
+            {countdown > 0 ? `Change Number (${countdown}s)` : 'Change Number'}
           </button>
         </form>
       )}

@@ -3,7 +3,7 @@ import api from '../../services/api';
 
 // --- Sub-component: Modal for Editing a Master ---
 const MasterEditModal = ({ master, onClose, onSuccess }) => {
-    const [form, setForm] = useState({ name: master.name, email: master.email });
+    const [form, setForm] = useState({ name: master.name, email: master.email, phone: master.phone || '' });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -46,6 +46,17 @@ const MasterEditModal = ({ master, onClose, onSuccess }) => {
                             className="input" 
                         />
                     </div>
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Phone Number</label>
+                        <input 
+                            type="tel" 
+                            value={form.phone} 
+                            onChange={e => setForm({ ...form, phone: e.target.value })} 
+                            placeholder="e.g. 9876543210"
+                            required 
+                            className="input" 
+                        />
+                    </div>
                     {error && <p className="text-sm text-red-600 dark:text-red-400 font-medium">{error}</p>}
                     <div className="pt-2 flex justify-end space-x-3">
                         <button 
@@ -71,7 +82,7 @@ const MasterEditModal = ({ master, onClose, onSuccess }) => {
 
 // --- Sub-component: Form to CREATE a new Station Master ---
 const CreateMasterForm = ({ stations, onSuccess }) => {
-    const [form, setForm] = useState({ name: '', email: '', password: '', stationId: '' });
+    const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', stationId: '' });
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState({ text: '', type: '' });
 
@@ -90,7 +101,7 @@ const CreateMasterForm = ({ stations, onSuccess }) => {
         try {
             await api.post('/super-admin/users/masters', form);
             setMessage({ text: 'Station Master created!', type: 'success' });
-            setForm({ name: '', email: '', password: '', stationId: availableStations[0]?._id || '' });
+            setForm({ name: '', email: '', phone: '', password: '', stationId: availableStations[0]?._id || '' });
             onSuccess();
         } catch (error) {
             setMessage({ text: error.response?.data?.message || 'Failed to create account.', type: 'error' });
@@ -116,6 +127,17 @@ const CreateMasterForm = ({ stations, onSuccess }) => {
                         type="email" 
                         value={form.email} 
                         onChange={e => setForm({ ...form, email: e.target.value })} 
+                        required 
+                        className="input" 
+                    />
+                </div>
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Phone Number</label>
+                    <input 
+                        type="tel" 
+                        value={form.phone} 
+                        onChange={e => setForm({ ...form, phone: e.target.value })} 
+                        placeholder="e.g. 9876543210"
                         required 
                         className="input" 
                     />
@@ -178,7 +200,8 @@ const MastersList = ({ masters, onDemote, onEdit }) => (
                     {masters.length > 0 ? masters.map((master, index) => (
                         <tr key={master._id} className={`${index % 2 === 0 ? 'bg-gray-50 dark:bg-gray-700/30' : 'bg-white dark:bg-transparent'} hover:bg-gray-100 dark:hover:bg-gray-600/30 transition-colors duration-200`}>
                             <td className="px-4 py-3 text-gray-900 dark:text-white">
-                                <span className="font-semibold">{master.name}</span> <span className="text-gray-500 dark:text-gray-400 text-xs">({master.email})</span>
+                                <div className="font-semibold">{master.name}</div>
+                                <div className="text-gray-500 dark:text-gray-400 text-xs">{master.email}{master.phone ? ` • ${master.phone}` : ''}</div>
                             </td>
                             <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white">{master.station?.name || 'Unassigned'}</td>
                             <td className="px-4 py-3">

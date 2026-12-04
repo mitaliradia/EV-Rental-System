@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { useSocket } from '../context/SocketContext';
 import MyBookings from '../components/MyBookings';
+import PhoneVerification from '../components/PhoneVerification';
 
 const exportToPDF = async () => {
     try {
@@ -178,8 +179,11 @@ const ProfilePage = () => {
             </div>
 
             <div className="space-y-8">
-                {/* Account Status Card */}
-                <UserInfo /> 
+                {/* Account Status & Phone Verification */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                    <UserInfo />
+                    <PhoneVerification />
+                </div> 
                 
                 {/* Enhanced Quick Actions */}
                 <div className="card shadow-sm p-6">

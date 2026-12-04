@@ -244,28 +244,43 @@ export const getStationOverview = async (req, res) => {
 // NEW: Update Station Master details
 export const updateStationMaster = async (req, res) => {
     try {
-        const { name, email } = req.body;
+        const { name, email, phone } = req.body;
         const user = await User.findById(req.params.id);
 
         if (!user || user.role !== 'station-master') {
             return res.status(404).json({ message: 'Station Master not found.' });
         }
-         // Check if the new email is already taken by another user
-        if (email && email !== user.email) {
-            const emailExists = await User.findOne({ email });
+
+        const normalizedEmail = email?.trim().toLowerCase();
+        const normalizedPhone = phone?.trim();
+
+        // Check if the new email is already taken by another user
+        if (normalizedEmail && normalizedEmail !== user.email) {
+            const emailExists = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } });
             if (emailExists) {
                 return res.status(400).json({ message: 'This email is already in use by another account.' });
             }
         }
-        
-        const emailChanged = email && email !== user.email;
 
-        user.name = name || user.name;
-        user.email = email || user.email;
+        // Check if the new phone is already taken by another user
+        if (normalizedPhone && normalizedPhone !== user.phone) {
+            if (!/^\d{10,15}$/.test(normalizedPhone)) {
+                return res.status(400).json({ message: 'Please enter a valid 10-15 digit phone number.' });
+            }
+            const phoneExists = await User.findOne({ phone: normalizedPhone, _id: { $ne: user._id } });
+            if (phoneExists) {
+                return res.status(400).json({ message: 'This phone number is already in use by another account.' });
+            }
+        }
+        
+        const emailChanged = normalizedEmail && normalizedEmail !== user.email;
+
+        user.name = name?.trim() || user.name;
+        user.email = normalizedEmail || user.email;
+        user.phone = normalizedPhone || user.phone;
         
         await user.save();
         
-        // --- THIS IS THE NEW LOGIC ---
         if (emailChanged) {
             const io = req.io;
             const targetUserId = user._id.toString();
@@ -275,7 +290,6 @@ export const updateStationMaster = async (req, res) => {
                 message: 'Your account details have been updated by an administrator. Please log in again with your new credentials.'
             });
         }
-        // -----------------------------
 
         res.json(user);
     } catch (error) { console.error("Error updating station master:", error); res.status(500).json({ message: "Server Error" }); }
@@ -711,7 +725,7 @@ export const getUserDetails=async(req,res)=>{
 // Get all current station master
 export const getAllStationMasters=async(req,res)=>{
     try{
-        const masters=await User.find({role:'station-master'}).populate('station','name').select('name email station');
+        const masters=await User.find({role:'station-master'}).populate('station','name').select('name email phone station');
         res.json(masters);
     } catch(error) {
         res.status(500).json({message:'Server error'})
@@ -721,9 +735,26 @@ export const getAllStationMasters=async(req,res)=>{
 //Create a new Station master account from scratch
 export const createStationMaster = async (req, res) => {
     try {
-        const { name, email, password, stationId } = req.body;
-        if (!name || !email || !password || !stationId) {
-            return res.status(400).json({ message: 'All fields are required.' });
+        const { name, email, phone, password, stationId } = req.body;
+        const normalizedName = name?.trim();
+        const normalizedEmail = email?.trim().toLowerCase();
+        const normalizedPhone = phone?.trim();
+
+        if (!normalizedName || !normalizedEmail || !normalizedPhone || !password || !stationId) {
+            return res.status(400).json({ message: 'Name, email, phone, password, and station are required.' });
+        }
+
+        if (!/^\d{10,15}$/.test(normalizedPhone)) {
+            return res.status(400).json({ message: 'Please enter a valid 10-15 digit phone number.' });
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
+        }
+
+        const station = await Station.findById(stationId);
+        if (!station) {
+            return res.status(404).json({ message: 'Station not found.' });
         }
 
         const masterCount = await User.countDocuments({ 
@@ -737,13 +768,22 @@ export const createStationMaster = async (req, res) => {
             });
         }
 
-        const emailExists = await User.findOne({ email });
-        if (emailExists) {
-            return res.status(400).json({ message: 'An account with this email already exists.' });
+        const existingUser = await User.findOne({
+            $or: [{ email: normalizedEmail }, { phone: normalizedPhone }]
+        });
+        if (existingUser) {
+            const conflictField = existingUser.email === normalizedEmail ? 'email' : 'phone number';
+            return res.status(400).json({ message: `An account with this ${conflictField} already exists.` });
         }
         
-        const newMaster = await User.create({ name, email, password, role: 'station-master', station: stationId });
-        const station = await Station.findById(stationId);
+        const newMaster = await User.create({
+            name: normalizedName,
+            email: normalizedEmail,
+            phone: normalizedPhone,
+            password,
+            role: 'station-master',
+            station: stationId
+        });
         
         // Notify the new station master
         await createNotificationUtil(
@@ -761,7 +801,7 @@ export const createStationMaster = async (req, res) => {
                 await createNotificationUtil(
                     admin._id,
                     'New Station Master Assigned',
-                    `${name} has been assigned as Station Master for ${station.name}.`,
+                    `${normalizedName} has been assigned as Station Master for ${station.name}.`,
                     'system',
                     'medium'
                 );
@@ -839,7 +879,7 @@ export const getStaffManagementData = async (req, res) => {
         // 2. Get all current masters and populate their station name
         const masters = await User.find({ role: 'station-master' })
             .populate('station', 'name')
-            .select('name email station');
+            .select('name email phone station');
 
         // 3. Calculate the number of masters per station
         const masterCounts = masters.reduce((acc, master) => {
