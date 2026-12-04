@@ -18,7 +18,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 import authRoutes from './routes/authRoutes.js';
-import userRoutes from './routes/userRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 import superAdminRoutes from './routes/superAdminRoutes.js';
@@ -30,8 +29,6 @@ import reviewRoutes from './routes/reviewRoutes.js';
 import favoriteRoutes from './routes/favoriteRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import refundRoutes from './routes/refundRoutes.js';
-import supportRoutes from './routes/supportRoutes.js';
-import loyaltyRoutes from './routes/loyaltyRoutes.js';
 import { startCronJobs } from './jobs/cronJobs.js';
 import { startPaymentTimeoutJob } from './jobs/paymentTimeout.js';
 import { socketAuthMiddleware, validateRoomAccess } from './middleware/socketAuth.js';
@@ -242,7 +239,6 @@ app.use((req,res,next) => {
 global.io = io;
 
 app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
 app.use('/api/public',publicRoutes);
 app.use('/api/station-master', stationMasterRoutes);
 app.use('/api/bookings',bookingRoutes);
@@ -254,8 +250,6 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/favorites', favoriteRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/refund', refundRoutes);
-app.use('/api/support', supportRoutes);
-app.use('/api/loyalty', loyaltyRoutes);
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {

@@ -7,8 +7,6 @@ import { addVehicleToStation, getDashboardData, getPendingBookings, updateBookin
 const router=express.Router();
 router.use(protectRoute,stationMaster);
 
-// router.get('/kyc-requests',getKycRequests);
-// router.put('/kyc/:userId', updateKycStatus);
 router.post('/vehicles', addVehicleToStation);
 router.get('/bookings/pending',getPendingBookings);
 router.put('/bookings/:id',updateBookingStatus);

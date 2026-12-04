@@ -41,7 +41,7 @@ const HomePage = () => {
                 </svg>
             ),
             title: "Secure Bookings",
-            description: "Advanced KYC verification and secure payment gateway for peace of mind."
+            description: "Phone verification and secure Razorpay payment gateway for peace of mind."
         },
         {
             icon: (

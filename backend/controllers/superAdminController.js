@@ -1,11 +1,9 @@
 import Booking from "../models/Booking.js";
 import Favorite from "../models/Favorite.js";
-import LoyaltyTransaction from "../models/LoyaltyTransaction.js";
 import Message from "../models/Message.js";
 import Notification from "../models/Notification.js";
 import Review from "../models/Review.js";
 import Station from "../models/Station.js";
-import SupportTicket from "../models/SupportTicket.js";
 import User from "../models/User.js";
 import Vehicle from "../models/Vehicle.js";
 import { createNotificationUtil } from './notificationController.js';
@@ -606,24 +604,9 @@ export const deleteRegularUser = async (req, res) => {
 
         await Promise.all([
             Favorite.deleteMany({ user: userId }),
-            LoyaltyTransaction.deleteMany({ user: userId }),
             Message.deleteMany({ $or: [{ sender: userId }, { receiver: userId }] }),
             Notification.deleteMany({ user: userId }),
             Review.deleteMany({ user: userId }),
-            SupportTicket.deleteMany({ user: userId }),
-            SupportTicket.updateMany(
-                { 'messages.sender': userId },
-                { $pull: { messages: { sender: userId } } }
-            ),
-            SupportTicket.updateMany(
-                { assignedTo: userId },
-                { $unset: { assignedTo: 1, assignedAt: 1 } }
-            ),
-            SupportTicket.updateMany(
-                { 'escalation.escalatedTo': userId },
-                { $unset: { 'escalation.escalatedTo': 1 } }
-            ),
-            User.updateMany({ referredBy: userId }, { $unset: { referredBy: 1 } })
         ]);
 
         await User.findByIdAndDelete(userId);
@@ -918,10 +901,8 @@ export const calculateAndCacheSystemAnalytics = async () => {
         revenueStats,
         totalVehicles,
         activeRentals,
-        loyaltyDistribution,
         topStations,
-        monthlyRevenue,
-        ticketStats
+        monthlyRevenue
     ] = await Promise.all([
         // Financials (completed bookings)
         Booking.aggregate([
@@ -937,13 +918,6 @@ export const calculateAndCacheSystemAnalytics = async () => {
         Vehicle.countDocuments({}),
         // Active Rentals
         Booking.countDocuments({ status: 'active' }),
-        // Loyalty Tier distribution
-        User.aggregate([
-            { $group: {
-                _id: '$loyaltyTier',
-                count: { $sum: 1 }
-            }}
-        ]),
         // Top Stations by Revenue
         Booking.aggregate([
             { $match: { paymentStatus: 'completed' } },
@@ -968,11 +942,6 @@ export const calculateAndCacheSystemAnalytics = async () => {
             }},
             { $sort: { '_id.year': 1, '_id.month': 1 } },
             { $limit: 12 }
-        ]),
-        // Ticket Stats
-        Promise.all([
-            SupportTicket.countDocuments({}),
-            SupportTicket.countDocuments({ status: { $in: ['resolved', 'closed'] } })
         ])
     ]);
 
@@ -999,18 +968,6 @@ export const calculateAndCacheSystemAnalytics = async () => {
 
     const revData = revenueStats[0] || { totalRevenue: 0, averageCost: 0, totalBookings: 0 };
     const utilizationRate = totalVehicles > 0 ? ((activeRentals / totalVehicles) * 100) : 0;
-    
-    const totalTickets = ticketStats[0];
-    const resolvedTickets = ticketStats[1];
-    const ticketResolutionRate = totalTickets > 0 ? ((resolvedTickets / totalTickets) * 100) : 100;
-
-    // Loyalty Tier counts
-    const loyaltyMap = { platinum: 0, gold: 0, silver: 0, regular: 0, bronze: 0 };
-    loyaltyDistribution.forEach(tier => {
-        if (tier._id) {
-            loyaltyMap[tier._id] = tier.count;
-        }
-    });
 
     const analytics = {
         financials: {
@@ -1023,14 +980,8 @@ export const calculateAndCacheSystemAnalytics = async () => {
             activeRentals,
             utilizationRate: Math.round(utilizationRate * 10) / 10
         },
-        loyaltyTiers: loyaltyMap,
         topStations: formattedTopStations,
         monthlyRevenue: formattedMonthlyRevenue,
-        support: {
-            totalTickets,
-            resolvedTickets,
-            resolutionRate: Math.round(ticketResolutionRate * 10) / 10
-        },
         calculatedAt: new Date()
     };
 

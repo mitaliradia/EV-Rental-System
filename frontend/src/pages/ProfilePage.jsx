@@ -167,7 +167,7 @@ const ProfilePage = () => {
                             Welcome, {authUser?.name}!
                         </h1>
                         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xl">
-                            Manage your active rentals, view loyalty progress, and track support requests.
+                            Manage your active rentals, view ride analytics, and track refunds.
                         </p>
                     </div>
                     <div className="flex items-center space-x-2 text-gray-400 text-xs font-semibold">

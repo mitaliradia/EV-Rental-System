@@ -30,8 +30,6 @@ const buildAuthResponse = (user, token) => ({
     role: user.role,
     station: user.station || null,
     isPhoneVerified: user.isPhoneVerified,
-    loyaltyPoints: user.loyaltyPoints,
-    loyaltyTier: user.loyaltyTier,
     token,
 });
 

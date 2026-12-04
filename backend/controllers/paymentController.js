@@ -3,7 +3,6 @@ import crypto from 'crypto';
 import Booking from '../models/Booking.js';
 import Vehicle from '../models/Vehicle.js';
 import User from '../models/User.js';
-import LoyaltyTransaction from '../models/LoyaltyTransaction.js';
 import { queueService } from '../services/queueService.js';
 
 async function finalizeSuccessfulPayment(booking, paymentId, source = 'verify') {
@@ -32,40 +31,16 @@ async function finalizeSuccessfulPayment(booking, paymentId, source = 'verify') 
         await queueService.cancelPaymentTimeoutJob(booking._id.toString());
     }
 
-    const user = await User.findById(booking.user);
-    if (user) {
-        const pointsEarned = Math.floor(booking.totalCost / 100);
-        const existingTxn = await LoyaltyTransaction.findOne({
-            user: user._id,
-            booking: booking._id,
-            type: 'earned'
-        });
-
-        if (!existingTxn) {
-            user.loyaltyPoints += pointsEarned;
-            user.totalSpent += booking.totalCost;
-
-            if (user.totalSpent >= 50000) user.loyaltyTier = 'platinum';
-            else if (user.totalSpent >= 25000) user.loyaltyTier = 'gold';
-            else if (user.totalSpent >= 10000) user.loyaltyTier = 'silver';
-
+    if (!wasAlreadyCompleted) {
+        const user = await User.findById(booking.user);
+        if (user) {
+            user.totalSpent = (user.totalSpent || 0) + booking.totalCost;
             await user.save();
-            await LoyaltyTransaction.create({
-                user: user._id,
-                type: 'earned',
-                points: pointsEarned,
-                booking: booking._id,
-                description: `Earned ${pointsEarned} points for booking`
-            });
-        }
 
-        // Trigger decoupled job queue for booking confirmation email
-        if (!wasAlreadyCompleted) {
-            // Populate vehicle if not already done
+            // Populate vehicle if not already done and trigger decoupled job queue for confirmation email
             if (!booking.populated('vehicle')) {
                 await booking.populate('vehicle');
             }
-            // Add email job to queueService
             await queueService.addEmailJob(booking, user);
         }
     }

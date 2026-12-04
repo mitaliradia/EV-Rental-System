@@ -9,26 +9,6 @@ const getStationFilter = (user) => {
     return user.role === 'super-admin' ? {} : { station: user.station };
 };
 
-// export const getKycRequests = async (req, res) => {
-//     const stationFilter = getStationFilter(req.user);
-//     const users = await User.find({ ...stationFilter, 'kyc.status': 'pending' }).select('-password');
-//     res.json(users);
-// };
-
-// export const updateKycStatus = async (req, res) => {
-//     const { userId } = req.params;
-//     const { status, reason } = req.body;
-//     const user = await User.findById(userId);
-//     if (user) {
-//         user.kyc.status = status;
-//         user.kyc.rejectionReason = status === 'rejected' ? reason : '';
-//         await user.save();
-//         res.json({ message: 'KYC status updated' });
-//     } else {
-//         res.status(404).json({ message: 'User not found' });
-//     }
-// };
-
 export const getPendingBookings = async(req,res) => {
     const stationFilter = getStationFilter(req.user);
     const bookings = await Booking.find({ ...stationFilter, status: 'pending-approval' })

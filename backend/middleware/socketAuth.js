@@ -55,9 +55,6 @@ export const validateRoomAccess = (socket, roomName) => {
     } else if (roomName === 'super_admin_room') {
         // Super admin room - only super admins
         return userRole === 'super-admin';
-    } else if (roomName === 'support_staff') {
-        // Support staff room - station masters and super admins
-        return userRole === 'station-master' || userRole === 'super-admin';
     } else if (roomName === userId) {
         // Personal room - only the user themselves
         return true;

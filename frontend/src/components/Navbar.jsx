@@ -156,12 +156,6 @@ const Navbar = () => {
                                                     <Link to="/profile" className="block px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" onClick={() => setShowUserMenu(false)}>
                                                         My Profile
                                                     </Link>
-                                                    <Link to="/loyalty" className="block px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" onClick={() => setShowUserMenu(false)}>
-                                                        Loyalty Program
-                                                    </Link>
-                                                    <Link to="/support" className="block px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" onClick={() => setShowUserMenu(false)}>
-                                                        Support & Tickets
-                                                    </Link>
                                                     <Link to="/refunds" className="block px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" onClick={() => setShowUserMenu(false)}>
                                                         Refund Tracking
                                                     </Link>
