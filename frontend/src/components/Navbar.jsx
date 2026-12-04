@@ -13,10 +13,14 @@ const Navbar = () => {
     const [showUserMenu, setShowUserMenu] = useState(false);
 
     const handleLogout = async () => {
-        await api.post('/auth/logout');
-        setAuthUser(null);
-        navigate('/login');
-        setShowUserMenu(false);
+        try {
+            await api.post('/auth/logout');
+        } finally {
+            localStorage.removeItem('token');
+            setAuthUser(null);
+            navigate('/login');
+            setShowUserMenu(false);
+        }
     };
 
     const isActive = (path) => location.pathname === path;

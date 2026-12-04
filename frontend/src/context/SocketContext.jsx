@@ -43,37 +43,28 @@ export const SocketProvider = ({ children }) => {
             
             setSocket(newSocket);
 
-            const handleRoleChange = (data) => {
+            const handleForceOrRoleLogout = (data) => {
                 alert(data.message);
                 const logout = async () => {
-                    await api.post('/auth/logout');
-                    setAuthUser(null);
-                    navigate('/login');
-                };
-                logout();
-            };
-            
-            // --- ADD THE NEW EVENT LISTENER ---
-            const handleForceLogout = (data) => {
-                alert(data.message);
-                // We can reuse the same logout logic
-                const logout = async () => {
-                    await api.post('/auth/logout');
-                    setAuthUser(null);
-                    navigate('/login');
+                    try {
+                        await api.post('/auth/logout');
+                    } finally {
+                        localStorage.removeItem('token');
+                        setAuthUser(null);
+                        navigate('/login');
+                    }
                 };
                 logout();
             };
 
             // Listen for both events
-            newSocket.on('role_changed', handleRoleChange);
-            newSocket.on('force_logout', handleForceLogout);
-            // ------------------------------------
+            newSocket.on('role_changed', handleForceOrRoleLogout);
+            newSocket.on('force_logout', handleForceOrRoleLogout);
 
             return () => {
                 // Clean up both listeners
-                newSocket.off('role_changed', handleRoleChange);
-                newSocket.off('force_logout', handleForceLogout);
+                newSocket.off('role_changed', handleForceOrRoleLogout);
+                newSocket.off('force_logout', handleForceOrRoleLogout);
                 newSocket.close();
             }
         } else {

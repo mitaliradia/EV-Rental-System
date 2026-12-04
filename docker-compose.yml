@@ -32,8 +32,9 @@ services:
       dockerfile: Dockerfile
     container_name: ev-backend
     restart: always
-    ports:
-      - "5000:5000"
+    # Shield backend port from host network (secured behind Nginx reverse proxy)
+    # ports:
+    #   - "5000:5000"
     environment:
       - PORT=5000
       - MONGO_URI=mongodb://mongo:27017/ev-rental
@@ -54,14 +55,14 @@ services:
       - backend-uploads:/app/uploads
     networks:
       - ev-network
-
+ 
   # 4. React Vite Frontend (served via Nginx)
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - VITE_API_URL=http://localhost:5000
+        - VITE_API_URL=/
     container_name: ev-frontend
     restart: always
     ports:

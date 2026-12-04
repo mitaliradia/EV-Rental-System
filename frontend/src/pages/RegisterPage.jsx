@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
 const RegisterPage = () => {
-    const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+    const [formData, setFormData] = useState({ name: '', email: '', phone: '', password: '' });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
@@ -21,6 +21,11 @@ const RegisterPage = () => {
         setError('');
         
         // Basic frontend validation
+        if (!/^\d{10,15}$/.test(formData.phone.trim())) {
+            setError('Please enter a valid 10-15 digit phone number.');
+            return;
+        }
+
         if (formData.password.length < 6) {
             setError('Password must be at least 6 characters long.');
             return;
@@ -85,6 +90,20 @@ const RegisterPage = () => {
                         type="email" 
                         autoComplete="email"
                         value={formData.email}
+                        onChange={handleChange} 
+                        required 
+                        className="input" 
+                    />
+                </div>
+                <div>
+                    <label htmlFor="phone" className="label">Phone Number</label>
+                    <input 
+                        id="phone" 
+                        name="phone" 
+                        type="tel" 
+                        autoComplete="tel"
+                        placeholder="e.g. 9876543210"
+                        value={formData.phone}
                         onChange={handleChange} 
                         required 
                         className="input" 
