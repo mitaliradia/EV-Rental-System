@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../services/api';
 import { useSocket } from '../context/SocketContext';
 import ChatModal from '../components/ChatModal';
+import RefundRequestsManager from '../components/RefundRequestsManager';
 
 // Enhanced Stat Card with modern styling
 const StatCard = ({ title, value, color }) => (
@@ -477,6 +478,8 @@ const StationMasterDashboard = () => {
                         </div>
                     )}
                 </TableSection>
+
+                <RefundRequestsManager />
            
                 {chatModal && (
                     <ChatModal

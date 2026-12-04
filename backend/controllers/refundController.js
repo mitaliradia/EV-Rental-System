@@ -1,6 +1,7 @@
 import Booking from '../models/Booking.js';
 import User from '../models/User.js';
 import Razorpay from 'razorpay';
+import { createNotificationUtil } from './notificationController.js';
 
 // Issue #7: Refund system implementation
 
@@ -90,6 +91,34 @@ export const requestRefund = async (req, res) => {
     }
 };
 
+export const getRefundRequests = async (req, res) => {
+    try {
+        if (!['station-master', 'super-admin'].includes(req.user.role)) {
+            return res.status(403).json({ message: 'Unauthorized' });
+        }
+
+        const query = {
+            'refund.status': { $in: ['pending', 'processing', 'completed', 'failed'] }
+        };
+
+        if (req.user.role === 'station-master') {
+            query.station = req.user.station;
+        }
+
+        const bookings = await Booking.find(query)
+            .populate('user', 'name email')
+            .populate('vehicle', 'modelName')
+            .populate('station', 'name')
+            .sort({ 'refund.requestedAt': -1, updatedAt: -1 })
+            .lean();
+
+        res.json(bookings);
+    } catch (error) {
+        console.error('Error fetching refund requests:', error);
+        res.status(500).json({ message: 'Server Error fetching refund requests' });
+    }
+};
+
 export const processRefund = async (req, res) => {
     try {
         const { bookingId } = req.params;
@@ -104,6 +133,10 @@ export const processRefund = async (req, res) => {
         
         if (!booking || booking.refund.status !== 'pending') {
             return res.status(404).json({ message: 'No pending refund found' });
+        }
+
+        if (req.user.role === 'station-master' && booking.station?.toString() !== req.user.station?.toString()) {
+            return res.status(403).json({ message: 'Unauthorized for another station' });
         }
         
         if (approve) {
@@ -135,6 +168,16 @@ export const processRefund = async (req, res) => {
                 }
                 
                 await booking.save();
+
+                await createNotificationUtil(
+                    booking.user,
+                    'Refund Approved',
+                    `Your refund of ₹${booking.refund.amount.toLocaleString('en-IN')} has been initiated.`,
+                    'payment',
+                    'high',
+                    {},
+                    req.io
+                );
                 
                 res.json({ 
                     message: 'Refund processed successfully',
@@ -152,6 +195,17 @@ export const processRefund = async (req, res) => {
             booking.refund.status = 'none';
             booking.refund.amount = 0;
             await booking.save();
+
+            await createNotificationUtil(
+                booking.user,
+                'Refund Request Rejected',
+                'Your refund request was reviewed and rejected.',
+                'payment',
+                'medium',
+                {},
+                req.io
+            );
+
             res.json({ message: 'Refund request rejected' });
         }
     } catch (error) {

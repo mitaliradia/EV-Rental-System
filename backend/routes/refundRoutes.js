@@ -1,5 +1,5 @@
 import express from 'express';
-import { requestRefund, processRefund, getRefundStatus } from '../controllers/refundController.js';
+import { requestRefund, processRefund, getRefundStatus, getRefundRequests } from '../controllers/refundController.js';
 import { protectRoute, stationMaster } from '../middleware/protectRoute.js';
 
 const router = express.Router();
@@ -10,7 +10,8 @@ router.post('/request', protectRoute, requestRefund);
 // Get refund status for a booking
 router.get('/status/:bookingId', protectRoute, getRefundStatus);
 
-// Station master/super admin processes refund
+// Station master/super admin views and processes refund requests
+router.get('/requests', protectRoute, stationMaster, getRefundRequests);
 router.post('/process/:bookingId', protectRoute, stationMaster, processRefund);
 
 export default router;

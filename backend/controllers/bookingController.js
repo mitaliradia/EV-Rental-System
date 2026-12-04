@@ -1,6 +1,7 @@
 import Booking from '../models/Booking.js';
 import Vehicle from '../models/Vehicle.js';
 import User from '../models/User.js';
+import Review from '../models/Review.js';
 import mongoose from 'mongoose';
 import fs from 'fs';
 import path from 'path';
@@ -319,7 +320,10 @@ export const getUserAnalytics = async (req, res) => {
     try {
         const userId = req.user._id;
         
-        const bookings = await Booking.find({ user: userId }).populate('vehicle');
+        const [bookings, userReviews] = await Promise.all([
+            Booking.find({ user: userId }).populate('vehicle'),
+            Review.find({ user: userId }).select('rating')
+        ]);
         
         const totalBookings = bookings.length;
         const totalSpent = bookings.reduce((sum, booking) => sum + (booking.totalCost || 0), 0);
@@ -327,9 +331,14 @@ export const getUserAnalytics = async (req, res) => {
             const duration = (new Date(booking.endTime) - new Date(booking.startTime)) / (1000 * 60 * 60);
             return sum + duration;
         }, 0);
+
+        const avgRating = userReviews.length > 0
+            ? Math.round((userReviews.reduce((sum, r) => sum + r.rating, 0) / userReviews.length) * 10) / 10
+            : 0;
         
         const vehicleCount = {};
         bookings.forEach(booking => {
+            if (!booking.vehicle?._id) return;
             const vehicleId = booking.vehicle._id.toString();
             vehicleCount[vehicleId] = (vehicleCount[vehicleId] || 0) + 1;
         });
@@ -338,10 +347,10 @@ export const getUserAnalytics = async (req, res) => {
             .sort(([,a], [,b]) => b - a)
             .slice(0, 5)
             .map(([vehicleId, count]) => {
-                const booking = bookings.find(b => b.vehicle._id.toString() === vehicleId);
+                const booking = bookings.find(b => b.vehicle?._id?.toString() === vehicleId);
                 return {
                     _id: vehicleId,
-                    modelName: booking.vehicle.modelName,
+                    modelName: booking?.vehicle?.modelName || 'Vehicle',
                     bookingCount: count
                 };
             });
@@ -351,7 +360,7 @@ export const getUserAnalytics = async (req, res) => {
             const date = new Date();
             date.setMonth(date.getMonth() - i);
             const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
-            const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+            const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
             
             const monthBookings = bookings.filter(booking => {
                 const bookingDate = new Date(booking.createdAt);
@@ -370,7 +379,7 @@ export const getUserAnalytics = async (req, res) => {
             totalBookings,
             totalSpent,
             totalHours: Math.round(totalHours),
-            avgRating: 4.2,
+            avgRating,
             topVehicles,
             monthlySpending
         });

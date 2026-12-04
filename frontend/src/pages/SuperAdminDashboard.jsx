@@ -6,6 +6,8 @@ import UserManager from '../components/super-admin/UserManager';
 import VehicleManager from '../components/super-admin/VehicleManager';
 import ActiveRidesManager from '../components/super-admin/ActiveRidesManager';
 import CustomerManager from '../components/super-admin/CustomerManager';
+import SystemAnalytics from '../components/super-admin/SystemAnalytics';
+import RefundRequestsManager from '../components/RefundRequestsManager';
 
 const SuperAdminDashboard = () => {
     // Default to the most important tab, 'stations'
@@ -18,6 +20,8 @@ const SuperAdminDashboard = () => {
         { id: 'masters', label: 'Staff Management' },
         { id: 'customers', label: 'Customer Management' },
         { id: 'rides', label: 'Active Rides' },
+        { id: 'refunds', label: 'Refund Requests' },
+        { id: 'analytics', label: 'System Analytics' },
     ];
 
     return (
@@ -53,8 +57,8 @@ const SuperAdminDashboard = () => {
             </div>
 
             {/* Enhanced Tab Navigation */}
-            <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 p-1.5">
-                <nav className="flex space-x-1" aria-label="Tabs">
+            <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 p-1.5 overflow-x-auto">
+                <nav className="flex space-x-1 min-w-max" aria-label="Tabs">
                     {tabs.map(tab => (
                         <button
                             key={tab.id}
@@ -78,6 +82,8 @@ const SuperAdminDashboard = () => {
                 {activeTab === 'masters' && <UserManager />}
                 {activeTab === 'customers' && <CustomerManager />}
                 {activeTab === 'rides' && <ActiveRidesManager />}
+                {activeTab === 'refunds' && <RefundRequestsManager />}
+                {activeTab === 'analytics' && <SystemAnalytics />}
             </div>
         </div>
     );
