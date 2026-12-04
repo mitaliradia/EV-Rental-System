@@ -1,131 +1,112 @@
-# EVGo - Electric Vehicle Rental Management System
+# EVGo — Electric Vehicle Rental Management System
 
-> A comprehensive full-stack web application for managing electric vehicle rentals with real-time notifications, role-based dashboards, and integrated payment processing.
+A full-stack web application for booking and managing hourly electric vehicle (EV) rentals across physical stations, built with **Node.js, Express, MongoDB, React, and Docker Compose**.
 
-## Features
+---
 
-### Core Functionality
-- Multi-Role System: Customer, Station Master, and Super Admin dashboards
-- Vehicle Management: Complete CRUD operations for EV fleet management
-- Booking System: Real-time booking with status tracking and history
-- Payment Integration: Secure payments via Razorpay with transaction management
-- Real-time Notifications: Socket.IO powered instant alerts across all user roles
-- Review System: Customer feedback and rating system for vehicles
+## Quick Start (One Command with Docker)
 
-### Advanced Features
-- Dark Mode Support: Comprehensive dark/light theme toggle
-- Responsive Design: Mobile-first approach with Tailwind CSS
-- File Upload: KYC document upload with Multer
-- Email Integration: Automated email notifications via Nodemailer
-- Automated Tasks: Cron jobs for overdue bookings and system maintenance
-- Data Cleanup: MongoDB TTL indexing for automatic notification cleanup
+> **Prerequisites:** Docker & Docker Compose installed.
 
-## Technology Stack
+1. *(Optional)* For Razorpay payments and Gmail confirmation emails, create a `.env` file in the project root with:
+   ```env
+   JWT_SECRET=your_jwt_secret
+   RAZORPAY_KEY_ID=your_razorpay_key_id
+   RAZORPAY_KEY_SECRET=your_razorpay_key_secret
+   RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
+   EMAIL_USER=your_gmail_address
+   EMAIL_PASS=your_gmail_app_password
+   ```
+2. Start all services (**MongoDB**, **Redis**, **Backend API**, and **Nginx Frontend**) in one command:
+   ```bash
+   docker compose up --build
+   ```
+3. Open the app at **http://localhost:5173** (Nginx serves the React frontend and reverse-proxies `/api/*` and `/socket.io/*` to the Express backend on port `5000`).
 
-### Frontend
-- React.js with Vite
-- Tailwind CSS
-- Socket.IO Client
-- Axios
-- React Router DOM
+### Local Development (Without Docker)
 
-### Backend
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose ODM
-- Socket.IO
-- JWT Authentication
-- bcrypt.js
+```bash
+# 1. Start Backend (in backend/)
+cd backend
+npm install
+# Create backend/.env with MONGO_URI, JWT_SECRET, FRONTEND_URL=http://localhost:5173
+npm run data:import   # Optional: seed sample stations, users, and vehicles
+npm run dev
 
-### Additional Services
-- Razorpay Payment Gateway
-- Nodemailer
-- Multer
-- Node-Cron
-
+# 2. Start Frontend (in frontend/)
+cd frontend
+npm install
+npm run dev
 ```
 
-## User Roles and Access
-### Customer
-- Browse and search vehicles
-- Make bookings and payments
-- View booking history
-- Submit reviews and ratings
-- Manage favorites
-- Receive real-time notifications
+> **Note on MongoDB Transactions:** `createBooking` uses Mongoose multi-document transactions to prevent double bookings, which requires a MongoDB replica set (such as MongoDB Atlas) or a single-node replica set locally.
 
-### Station Master
-- Manage assigned station vehicles
-- Update vehicle availability
-- View station bookings
-- Handle customer queries
-- Receive booking notifications
+---
 
-### Super Admin
-- Complete system oversight
-- Manage all vehicles and stations
-- Assign station masters
-- View system analytics
-- Monitor transactions
-- System-wide notifications
+## Core Features
 
-### Real-Time Features
-- Socket.IO-based instant notifications
-- Room-based user communication
-- 30-day TTL auto-cleanup for notifications
-- Cross-device real-time synchronization
+- **Role-Based Access Control (3 Roles):**
+  - **Customer (`user`):** Browse stations & available EVs by time slot, create/modify/extend bookings, pay via Razorpay, download PDF invoices, verify phone via OTP, request refunds, leave reviews, manage favorites, and chat with station staff.
+  - **Station Master (`station-master`):** Manage assigned station operations on a live dashboard (start/complete/cancel rides, approve/reject station refunds, chat with active riders).
+  - **Super Admin (`super-admin`):** Manage stations, vehicle fleet (with image uploads), station masters (max 3 per station), customers, active rides, refunds, and system analytics.
+- **Booking & Conflict Prevention:** Server-side cost and security deposit calculation, operating hours & duration validation, one-way drop-off support, and overlap checks inside a database transaction.
+- **Payments & Refunds:** Razorpay order creation, HMAC-SHA256 signature verification, webhook backup (`payment.captured`, `payment.failed`, `refund.processed`), and tiered cancellation refunds.
+- **Background Tasks & Caching:** Timed payment expiry and overtime billing via BullMQ / `node-cron`, PDF invoice generation with `pdfkit`, and Redis caching with an automatic in-memory fallback.
+- **Real-Time Updates:** Socket.IO notifications, booking updates, and booking-scoped chat.
 
-### Payment Integration
-- Razorpay secure payment gateway
-- Transaction history tracking
-- Refund management
-- Server-side payment verification
+---
 
-### UI and UX Features
-- Dark and light mode toggle
-- Fully responsive layout
-- Accessibility-compliant design
-- Loading states and animations
-- User-friendly error handling
+## Tech Stack
 
-### Performance Optimizations
-- Database indexing and lean queries
-- Parallel processing with Promise.all
-- Efficient caching strategies
-- Code splitting
-- Image optimization
+- **Backend:** Node.js, Express 5, MongoDB (Mongoose), JWT + `bcryptjs`, Socket.IO, Redis (`ioredis`) + BullMQ, Razorpay, Nodemailer, PDFKit, Multer, `express-rate-limit`
+- **Frontend:** React 19, Vite, Tailwind CSS, React Router, Axios, Socket.IO Client
+- **Infrastructure:** Docker, Docker Compose, Nginx
 
-### Security Features
-- JWT-based authentication
-- Password hashing using bcrypt.js
-- Middleware-based route protection
-- Input validation and sanitization
-- Secure CORS configuration
+---
 
-## API Endpoints
-### Authentication
-- POST /api/auth/register
-- POST /api/auth/login
-- POST /api/auth/logout
+## Database Schema Overview
 
-### Vehicles
-- GET /api/vehicles
-- POST /api/vehicles
-- PUT /api/vehicles/:id
-- DELETE /api/vehicles/:id
+The backend uses **8 Mongoose collections**:
 
-### Bookings
-- POST /api/bookings
-- GET /api/bookings/user
-- PUT /api/bookings/:id
+| Collection | Key Fields & Relationships | Key Indexes / Constraints |
+|---|---|---|
+| `User` | `name`, `email`, `phone`, `password` (bcrypt hashed), `role` (`user`, `station-master`, `super-admin`), `station` (ref `Station`), `isPhoneVerified`, `totalRides`, `totalSpent` | Unique on `email` & `phone`; compound `{ role, station }` |
+| `Station` | `name`, `location` | Unique on `name` |
+| `Vehicle` | `modelName`, `imageUrl`, `station` (ref `Station`), `status` (`available`, `reserved`, `in-use`, `maintenance`), `pricePerHour`, `allowOneWayTrip`, `oneWayDropOffFee`, `currentLocation` | Compound `{ station, status }`, unique sparse `licensePlate` & `vin` |
+| `Booking` | `user`, `vehicle`, `station`, `returnStation`, `startTime`, `endTime`, `totalCost`, `status`, `paymentStatus`, `paymentId`, `paymentDeadline`, `securityDeposit`, `overtimeCharges`, `refund`, `modifications[]` | Compound indexes on `{ user, status }`, `{ vehicle, status, startTime, endTime }`, `{ status, paymentDeadline }`, `{ status, endTime }` |
+| `Message` | `booking` (ref `Booking`), `sender`, `receiver`, `message`, `type` (`text`, `emergency`, `system`), `isRead` | — |
+| `Review` | `user`, `booking`, `vehicle`, `station`, `rating` (1–5), `comment`, `type` (`vehicle` \| `station`) | — |
+| `Favorite` | `user` (ref `User`), `vehicle` (ref `Vehicle`) | Unique compound `{ user, vehicle }` |
+| `Notification` | `user`, `title`, `message`, `type`, `priority`, `isRead`, `channels` | TTL index on `createdAt` (auto-deletes after 30 days) |
 
-### Payments
-- POST /api/payments/create-order
-- POST /api/payments/verify
+---
 
+## Data Model Decision & What I Would Change Now
 
+**Decision:** I modeled `Booking` as a single document containing embedded subdocuments for `securityDeposit`, `overtimeCharges`, `refund`, and `modifications[]`, while referencing `User`, `Vehicle`, and `Station` via `ObjectId`. This kept reads fast for dashboards and booking cards without needing multi-table joins.
 
-Integrated ioredis for heavy database queries
-Implemented TTL
-Cache Eviction/Invalidation
+**What I would change now:** For a rental platform with financial transactions, overlapping time-window constraints, and strict foreign-key integrity, I would use a **relational database (PostgreSQL)** instead of MongoDB. In PostgreSQL, I could enforce double-booking prevention natively at the database level using a `tstzrange` **exclusion constraint**, separate payment/refund/modification ledgers into normalized tables with foreign keys, and avoid application-level cascade deletes (like manually cleaning up orphaned `Favorite`, `Review`, and `Message` records when a user is deleted).
+
+---
+
+## Security & Authentication Design
+
+- **JWT Auth:** Issued on login/register (`30d` expiry) as both an `HttpOnly` cookie and a response token for the SPA. `protectRoute` verifies the JWT and attaches `req.user` (excluding `password`), followed by `stationMaster` / `superAdmin` role guards.
+- **Server-Side Integrity:** Rental cost, one-way fees, security deposits, and refund percentages are always computed on the server from database records.
+- **Payment Security:** Razorpay signatures and webhooks (`express.raw` body) are verified using `HMAC-SHA256` before confirming any booking.
+- **Abuse Protection:** `express-rate-limit` restricts login/register (5 per 15 min), bookings (20 per 10 min), payments (10 per min), and OTP requests (3 per hour).
+
+---
+
+## API Endpoints Summary
+
+| Group | Endpoints | Access |
+|---|---|---|
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Public / Authenticated (`/me`) |
+| **Public** | `GET /api/public/stations`, `GET /api/public/vehicles?stationId=...&startTime=...&endTime=...` | Public |
+| **Bookings** | `POST /api/bookings`, `GET /api/bookings/mybookings`, `GET /api/bookings/analytics`, `GET /api/bookings/vehicle/:vehicleId/availability`, `PUT /api/bookings/:bookingId/modify`, `GET /api/bookings/:bookingId/invoice` | Authenticated (`user`) |
+| **Payments** | `POST /api/payments/create-order`, `POST /api/payments/verify`, `POST /api/payments/webhook` | Authenticated / Razorpay Webhook |
+| **Refunds** | `POST /api/refund/request`, `GET /api/refund/status/:bookingId`, `GET /api/refund/requests`, `POST /api/refund/process/:bookingId` | User / Station Master & Admin |
+| **OTP / Chat / Reviews / Favorites / Notifications** | `/api/otp/*`, `/api/messages/*`, `/api/reviews/*`, `/api/favorites/*`, `/api/notifications/*` | Authenticated |
+| **Station Master** | `GET /api/station-master/dashboard-data`, `PUT /api/station-master/bookings/:id`, `POST /api/station-master/vehicles` | `station-master` / `super-admin` |
+| **Super Admin** | `/api/super-admin/analytics`, `/api/super-admin/stations/*`, `/api/super-admin/vehicles/*`, `/api/super-admin/users/*`, `/api/super-admin/rides/*` | `super-admin` |
