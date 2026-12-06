@@ -17,11 +17,22 @@ A full-stack web application for booking and managing hourly electric vehicle (E
    EMAIL_USER=your_gmail_address
    EMAIL_PASS=your_gmail_app_password
    ```
-2. Start all services (**MongoDB**, **Redis**, **Backend API**, and **Nginx Frontend**) in one command:
+2. Start all services (**MongoDB replica set**, **Redis**, **Backend API**, and **Nginx Frontend**) in one command:
    ```bash
    docker compose up --build
    ```
-3. Open the app at **http://localhost:5173** (Nginx serves the React frontend and reverse-proxies `/api/*` and `/socket.io/*` to the Express backend on port `5000`).
+   > On first startup, the backend **automatically seeds** 4 stations, 8 EVs, sample bookings/reviews, and demo accounts when the database is empty (set `AUTO_SEED=false` to disable, or run `docker compose exec backend npm run data:import` to reset seed data).
+3. Open the app at **http://localhost:5173** (Nginx serves the React frontend and reverse-proxies `/api/*`, `/socket.io/*`, and `/images/*` to the Express backend on port `5000`).
+
+### Demo Accounts (Pre-Seeded)
+
+You can use the **Demo Accounts (Quick Fill)** buttons on the login page or enter these credentials directly:
+
+| Role | Email | Password | Notes |
+|---|---|---|---|
+| **Customer** | `user1@gmail.com` | `123456` | Includes sample completed & upcoming bookings |
+| **Station Master** | `master1@gmail.com` | `123456` | Assigned to **Downtown Central** (`master2@gmail.com` → **Airport West**) |
+| **Super Admin** | `sadmin@gmail.com` | `123456` | Full fleet, station, staff & analytics access |
 
 ### Local Development (Without Docker)
 
@@ -30,7 +41,7 @@ A full-stack web application for booking and managing hourly electric vehicle (E
 cd backend
 npm install
 # Create backend/.env with MONGO_URI, JWT_SECRET, FRONTEND_URL=http://localhost:5173
-npm run data:import   # Optional: seed sample stations, users, and vehicles
+npm run data:import   # Optional: reset/seed sample stations, users, and vehicles (auto-seeds on empty DB by default)
 npm run dev
 
 # 2. Start Frontend (in frontend/)
@@ -39,7 +50,7 @@ npm install
 npm run dev
 ```
 
-> **Note on MongoDB Transactions:** `createBooking` uses Mongoose multi-document transactions to prevent double bookings, which requires a MongoDB replica set (such as MongoDB Atlas) or a single-node replica set locally.
+> **Note on MongoDB Transactions:** `createBooking` uses Mongoose multi-document transactions to prevent double bookings. Docker Compose already configures MongoDB as a single-node replica set (`rs0`); for local runs outside Docker, point `MONGO_URI` to MongoDB Atlas or a local replica set.
 
 ---
 

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useState, useEffect } from 'react';
-import api from '../services/api';
+import api, { getImageUrl } from '../services/api';
 import StarRating from './StarRating';
 
 export default function VehicleCard({ vehicle, onBookNow }) {
@@ -62,7 +62,7 @@ export default function VehicleCard({ vehicle, onBookNow }) {
       {/* Make this div a relative container */}
       <div className="aspect-video bg-gray-100 dark:bg-gray-800 relative overflow-hidden">
         <img
-          src={vehicle.imageUrl?.startsWith('http') ? vehicle.imageUrl : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${vehicle.imageUrl}`}
+          src={getImageUrl(vehicle.imageUrl)}
           alt={vehicle.modelName}
           className="h-full w-full object-cover transform group-hover:scale-105 transition-transform duration-500"
         />

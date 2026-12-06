@@ -8,12 +8,25 @@ export default function RefundPage() {
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  const isRefundEligible = (b) => {
+    if (b.paymentStatus !== 'completed') return false
+    if (b.status === 'cancelled') return true
+    if (b.status === 'completed') {
+      return Boolean(
+        b.securityDeposit?.amount > 0 &&
+        b.securityDeposit?.status === 'held' &&
+        !b.securityDeposit?.deductedAmount
+      )
+    }
+    return false
+  }
+
   const fetchBookings = async () => {
     try {
       const { data } = await api.get('/bookings/mybookings')
-      // Only display cancelled or completed bookings that were paid
+      // Show bookings that either already have a refund record or qualify for a new refund request
       const eligible = (data || []).filter(
-        (b) => ['cancelled', 'completed'].includes(b.status) && b.paymentStatus === 'completed'
+        (b) => (b.refund?.status && b.refund.status !== 'none') || isRefundEligible(b)
       )
       setBookings(eligible)
     } catch (err) {

@@ -101,6 +101,35 @@ export default function LoginPage() {
             Create one
           </Link>
         </p>
+
+        <div className="pt-4 border-t border-gray-100 dark:border-gray-800 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 text-center">
+            Demo Accounts (Quick Fill)
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "Customer", email: "user1@gmail.com" },
+              { label: "Station Master", email: "master1@gmail.com" },
+              { label: "Super Admin", email: "sadmin@gmail.com" },
+            ].map((demo) => (
+              <button
+                key={demo.email}
+                type="button"
+                onClick={() => {
+                  setEmail(demo.email)
+                  setPassword("123456")
+                  setError("")
+                }}
+                className="px-2 py-2 text-xs font-medium rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                {demo.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-center text-gray-400 dark:text-gray-500">
+            Click a role above to fill demo email &amp; password (<code className="font-mono">123456</code>), then click Sign in.
+          </p>
+        </div>
       </form>
     </div>
   )

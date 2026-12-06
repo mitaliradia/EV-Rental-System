@@ -32,6 +32,7 @@ import refundRoutes from './routes/refundRoutes.js';
 import { startCronJobs } from './jobs/cronJobs.js';
 import { startPaymentTimeoutJob } from './jobs/paymentTimeout.js';
 import { socketAuthMiddleware, validateRoomAccess } from './middleware/socketAuth.js';
+import { seedDatabase } from './utils/seedDatabase.js';
 
 dotenv.config();
 
@@ -50,6 +51,19 @@ const connectDB = async () => {
     try {
         await mongoose.connect(process.env.MONGO_URI, options);
         console.log('MongoDB Connected successfully');
+
+        if (process.env.AUTO_SEED !== 'false') {
+            try {
+                const seedResult = await seedDatabase({ force: false });
+                if (seedResult.seeded) {
+                    console.log(
+                        `Auto-seeded sample data: ${seedResult.stations} stations, ${seedResult.users} users, ${seedResult.vehicles} vehicles`
+                    );
+                }
+            } catch (seedErr) {
+                console.warn('Auto-seed skipped due to error:', seedErr.message);
+            }
+        }
     } catch (err) {
         console.error('MongoDB Connection Error:', err.message);
         console.log('Retrying connection in 5 seconds...');
@@ -73,6 +87,7 @@ mongoose.connection.on('reconnected', () => {
 connectDB();
 
 const app = express();
+app.set('trust proxy', 1);
 
 //Create an HTTP server from the Express app
 const server = http.createServer(app);

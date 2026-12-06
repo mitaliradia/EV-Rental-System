@@ -3,18 +3,18 @@ import rateLimit from 'express-rate-limit';
 // Issue #8: Rate limiting for authentication endpoints
 export const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 5, // 5 attempts per window
-    message: 'Too many login attempts, please try again after 15 minutes',
+    max: 20, // 20 failed attempts per window
+    message: { message: 'Too many authentication attempts, please try again after 15 minutes.' },
     standardHeaders: true,
     legacyHeaders: false,
-    skipSuccessfulRequests: false
+    skipSuccessfulRequests: true
 });
 
 // Rate limiter for payment endpoints
 export const paymentLimiter = rateLimit({
     windowMs: 60 * 1000, // 1 minute
     max: 10, // 10 requests per minute
-    message: 'Too many payment requests, please slow down',
+    message: { message: 'Too many payment requests, please slow down.' },
     standardHeaders: true,
     legacyHeaders: false
 });
@@ -23,7 +23,7 @@ export const paymentLimiter = rateLimit({
 export const bookingLimiter = rateLimit({
     windowMs: 10 * 60 * 1000, // 10 minutes
     max: 20, // 20 bookings per 10 minutes
-    message: 'Too many booking requests, please try again later',
+    message: { message: 'Too many booking requests, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false
 });
@@ -32,7 +32,7 @@ export const bookingLimiter = rateLimit({
 export const generalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100, // 100 requests per 15 minutes
-    message: 'Too many requests, please try again later',
+    message: { message: 'Too many requests, please try again later.' },
     standardHeaders: true,
     legacyHeaders: false
 });
@@ -41,7 +41,7 @@ export const generalLimiter = rateLimit({
 export const otpLimiter = rateLimit({
     windowMs: 60 * 60 * 1000, // 1 hour
     max: 3, // 3 OTP requests per hour
-    message: 'Too many OTP requests, please try again after an hour',
+    message: { message: 'Too many OTP requests, please try again after an hour.' },
     standardHeaders: true,
     legacyHeaders: false,
     skipSuccessfulRequests: false

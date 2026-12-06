@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import api from '../services/api'
+import api, { getImageUrl } from '../services/api'
 import StarRating from '../components/StarRating'
 
 const FavoritesPage = () => {
@@ -60,9 +60,7 @@ const FavoritesPage = () => {
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {favorites.filter(fav => fav.vehicle).map((favorite) => {
-          const imageSrc = favorite.vehicle.imageUrl?.startsWith('http')
-            ? favorite.vehicle.imageUrl
-            : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${favorite.vehicle.imageUrl || ''}`;
+          const imageSrc = getImageUrl(favorite.vehicle.imageUrl);
           return (
           <div key={favorite._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
             <img 

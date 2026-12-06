@@ -19,9 +19,11 @@ const RegisterPage = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
-        
+
+        const normalizedPhone = formData.phone.replace(/[\s\-()+]/g, '');
+
         // Basic frontend validation
-        if (!/^\d{10,15}$/.test(formData.phone.trim())) {
+        if (!/^\d{10,15}$/.test(normalizedPhone)) {
             setError('Please enter a valid 10-15 digit phone number.');
             return;
         }
@@ -34,7 +36,10 @@ const RegisterPage = () => {
         setLoading(true);
         try {
             // Send the registration data to the backend API
-            const { data } = await api.post('/auth/register', formData);
+            const { data } = await api.post('/auth/register', {
+                ...formData,
+                phone: normalizedPhone,
+            });
             if (data?.token) {
                 localStorage.setItem('token', data.token);
             }
@@ -46,7 +51,10 @@ const RegisterPage = () => {
             navigate('/profile');
         } catch (err) {
             // Display any error messages from the backend
-            setError(err.response?.data?.message || 'Registration failed. Please try again.');
+            const serverMsg = typeof err.response?.data === 'string'
+                ? err.response.data
+                : err.response?.data?.message;
+            setError(serverMsg || 'Registration failed. Please try again.');
         } finally {
             // Ensure the loading state is turned off, whether it succeeded or failed
             setLoading(false);
