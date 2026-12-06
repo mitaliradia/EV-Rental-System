@@ -92,14 +92,6 @@ The backend uses **8 Mongoose collections**:
 
 ---
 
-## Data Model Decision & What I Would Change Now
-
-**Decision:** I modeled `Booking` as a single document containing embedded subdocuments for `securityDeposit`, `overtimeCharges`, `refund`, and `modifications[]`, while referencing `User`, `Vehicle`, and `Station` via `ObjectId`. This kept reads fast for dashboards and booking cards without needing multi-table joins.
-
-**What I would change now:** For a rental platform with financial transactions, overlapping time-window constraints, and strict foreign-key integrity, I would use a **relational database (PostgreSQL)** instead of MongoDB. In PostgreSQL, I could enforce double-booking prevention natively at the database level using a `tstzrange` **exclusion constraint**, separate payment/refund/modification ledgers into normalized tables with foreign keys, and avoid application-level cascade deletes (like manually cleaning up orphaned `Favorite`, `Review`, and `Message` records when a user is deleted).
-
----
-
 ## Security & Authentication Design
 
 - **JWT Auth:** Issued on login/register (`30d` expiry) as both an `HttpOnly` cookie and a response token for the SPA. `protectRoute` verifies the JWT and attaches `req.user` (excluding `password`), followed by `stationMaster` / `superAdmin` role guards.
